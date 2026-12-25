@@ -1,12 +1,10 @@
 # Served.SDK
 
-The official .NET SDK for the [Served](https://served.dk) and [UnifiedHQ](https://unifiedhq.ai) platforms.
+The official .NET SDK for [Served](https://served.dk).
 
 [![NuGet](https://img.shields.io/nuget/v/Served.SDK.svg)](https://www.nuget.org/packages/Served.SDK)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/)
 [![License: NON-AI-MIT](https://img.shields.io/badge/License-NON--AI--MIT-red.svg)](./LICENSE)
-
----
 
 ## Installation
 
@@ -14,152 +12,65 @@ The official .NET SDK for the [Served](https://served.dk) and [UnifiedHQ](https:
 dotnet add package Served.SDK
 ```
 
-Or via Package Manager:
-
-```powershell
-Install-Package Served.SDK
-```
-
----
-
-## Quick Start
+## Quick start
 
 ```csharp
 using Served.SDK.Client;
+using Served.SDK.Models.Projects;
+using Served.SDK.Models.Tasks;
+using Served.SDK.Models.TimeRegistration;
 
-// Create client with API key
 var client = new ServedClientBuilder()
-    .WithApiKey("your-api-key")
+    .WithApiKey(Environment.GetEnvironmentVariable("SERVED_API_KEY")!)
     .WithTenant("your-workspace")
     .Build();
 
-// List projects
-var projects = await client.ProjectManagement.Projects.GetAllAsync();
+// Projects
+var projects = await client.Projects.GetAllAsync();
 
-// Create a task
-var task = await client.ProjectManagement.Tasks.CreateAsync(new CreateTaskRequest
+// A task in the first one
+var task = await client.Tasks.CreateAsync(new CreateTaskRequest
 {
-    ProjectId = 123,
-    Name = "My Task",
-    Description = "Task description"
+    ProjectId = projects[0].Id,
+    Name = "My task"
 });
 
-// Log time
-await client.Registration.TimeRegistrations.CreateAsync(new CreateTimeRegistrationRequest
+// Two and a half hours on it
+await client.TimeRegistrations.CreateAsync(new CreateTimeRegistrationRequest
 {
     TaskId = task.Id,
-    Hours = 2.5m,
     Date = DateTime.Today,
-    Description = "Working on feature"
+    Hours = 2.5,
+    Description = "Working on it"
 });
 ```
-
----
 
 ## Documentation
 
 | Guide | Description |
 |-------|-------------|
-| [Getting Started](./docs/getting-started.md) | Installation and first steps |
-| [Authentication](./docs/authentication.md) | API keys, tokens, and OAuth |
-| [API Reference](./docs/api-reference/) | Complete API documentation |
-| [Examples](./docs/examples/) | Common use cases and patterns |
+| [Getting started](./docs/getting-started.md) | Installation, options, ASP.NET Core and errors |
+| [Authentication](./docs/authentication.md) | API keys, tokens and workspaces |
+| [API reference](./docs/api-reference/) | The clients and their methods |
+| [Examples](./docs/examples/basic-usage.md) | Common use cases |
 
----
+## Your API key
 
-## API Modules
-
-The SDK is organized into logical modules:
-
-| Module | Description | Access |
-|--------|-------------|--------|
-| **ProjectManagement** | Projects, tasks, sprints | `client.ProjectManagement` |
-| **Registration** | Time tracking | `client.Registration` |
-| **Companies** | Customers, contacts | `client.Companies` |
-| **FinanceModule** | Invoices, billing | `client.FinanceModule` |
-| **Identity** | Users, API keys, employees | `client.Identity` |
-| **Calendar** | Agreements, appointments | `client.Calendar` |
-| **DevOpsModule** | Git repos, PRs, pipelines | `client.DevOpsModule` |
-| **SalesModule** | CRM, deals, pipelines | `client.SalesModule` |
-| **BoardModule** | Kanban boards, sheets | `client.BoardModule` |
-| **Reporting** | Dashboards, datasources | `client.Reporting` |
-
----
-
-## Configuration
-
-### Basic Configuration
-
-```csharp
-var client = new ServedClientBuilder()
-    .WithApiKey("your-api-key")
-    .WithTenant("your-workspace")
-    .WithBaseUrl("https://apis.unifiedhq.ai")  // Optional
-    .Build();
-```
-
-### ASP.NET Core Integration
-
-```csharp
-// In Program.cs or Startup.cs
-services.AddServedClient(options =>
-{
-    options.ApiKey = Configuration["Served:ApiKey"];
-    options.Tenant = Configuration["Served:Tenant"];
-});
-
-// Inject via DI
-public class MyService
-{
-    private readonly IServedClient _client;
-
-    public MyService(IServedClient client)
-    {
-        _client = client;
-    }
-}
-```
-
----
-
-## Environments
-
-| Environment | Base URL |
-|-------------|----------|
-| **Production** | `https://apis.unifiedhq.ai` |
-| **Local Dev** | `http://localhost:5010` |
-
----
-
-## Get Your API Key
-
-1. Log in to [unifiedhq.ai](https://unifiedhq.ai)
-2. Go to **Settings** > **API Keys**
-3. Create a new API key with required scopes
-4. Copy and store securely
-
----
+1. Log in to [app.served.dk](https://app.served.dk)
+2. Go to **Settings** > **Developer** > **API keys**
+3. Create a key with the scopes your program needs
+4. Copy it at once, and keep it out of source control
 
 ## Support
 
 | Resource | Link |
 |----------|------|
-| **Documentation** | [docs.served.dk](https://docs.served.dk) |
-| **API Reference** | [unifiedhq.ai/docs/api](https://unifiedhq.ai/docs/api) |
-| **Issues** | [GitHub Issues](https://github.com/UnifiedHQ/served-sdk/issues) |
-| **Discord** | [UnifiedHQ Community](https://discord.gg/unifiedhq) |
-
----
+| **Guide on served.dk** | [served.dk/developer/sdk](https://served.dk/developer/sdk) |
+| **Issues** | [github.com/Served-AI/SDK/issues](https://github.com/Served-AI/SDK/issues) |
+| **Discord** | [discord.gg/dZrd5ktHk4](https://discord.gg/dZrd5ktHk4) |
 
 ## License
 
-This documentation is licensed under [NON-AI-MIT](./LICENSE).
+This documentation is licensed under [NON-AI-MIT](./LICENSE). The SDK itself is on [NuGet](https://www.nuget.org/packages/Served.SDK) under MIT.
 
-The SDK package is available via [NuGet](https://www.nuget.org/packages/Served.SDK).
-
-> **Notice:** This repository contains documentation only. The SDK source code is proprietary.
-> AI training on this content is prohibited under the license terms.
-
----
-
-Built with care by [UnifiedHQ](https://unifiedhq.ai)
+> **Notice:** This repository holds the documentation only. AI training on this content is prohibited under the license terms.

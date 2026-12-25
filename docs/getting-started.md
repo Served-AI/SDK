@@ -1,173 +1,103 @@
-# Getting Started with Served.SDK
+# Getting started
 
-This guide will help you install and configure the Served.SDK for your .NET application.
+## You need
 
----
+- .NET 10
+- A workspace on [Served](https://served.dk)
+- An API key: [app.served.dk](https://app.served.dk) > **Settings** > **Developer** > **API keys**
 
-## Prerequisites
-
-- .NET 8.0 or later
-- A Served/UnifiedHQ account
-- An API key ([get one here](https://unifiedhq.ai/app/settings/api-keys))
-
----
-
-## Installation
-
-### Via .NET CLI
+## Install
 
 ```bash
 dotnet add package Served.SDK
 ```
 
-### Via Package Manager Console
-
-```powershell
-Install-Package Served.SDK
-```
-
-### Via PackageReference
-
-```xml
-<PackageReference Include="Served.SDK" Version="2026.*" />
-```
-
----
-
-## Basic Setup
-
-### 1. Create a Client
+## The first calls
 
 ```csharp
 using Served.SDK.Client;
+using Served.SDK.Models.Projects;
+using Served.SDK.Models.Tasks;
+using Served.SDK.Models.TimeRegistration;
 
 var client = new ServedClientBuilder()
-    .WithApiKey("your-api-key")
-    .WithTenant("your-workspace-slug")
+    .WithApiKey(Environment.GetEnvironmentVariable("SERVED_API_KEY")!)
+    .WithTenant("your-workspace")
     .Build();
-```
 
-### 2. Make Your First Request
+// Projects
+var projects = await client.Projects.GetAllAsync();
 
-```csharp
-// Get all projects
-var projects = await client.ProjectManagement.Projects.GetAllAsync();
-
-foreach (var project in projects)
+// A task in the first one
+var task = await client.Tasks.CreateAsync(new CreateTaskRequest
 {
-    Console.WriteLine($"{project.Id}: {project.Name}");
-}
-```
+    ProjectId = projects[0].Id,
+    Name = "My task"
+});
 
----
-
-## Configuration Options
-
-### Builder Methods
-
-| Method | Description |
-|--------|-------------|
-| `WithApiKey(string)` | Set API key for authentication |
-| `WithTenant(string)` | Set workspace/tenant slug |
-| `WithBaseUrl(string)` | Override base URL (default: apis.unifiedhq.ai) |
-| `WithTimeout(TimeSpan)` | Set HTTP timeout |
-| `WithRetry(int)` | Set retry count for failed requests |
-
-### Example with All Options
-
-```csharp
-var client = new ServedClientBuilder()
-    .WithApiKey(Environment.GetEnvironmentVariable("SERVED_API_KEY"))
-    .WithTenant("my-company")
-    .WithBaseUrl("https://apis.unifiedhq.ai")
-    .WithTimeout(TimeSpan.FromSeconds(30))
-    .WithRetry(3)
-    .Build();
-```
-
----
-
-## ASP.NET Core Integration
-
-### Register in DI Container
-
-```csharp
-// Program.cs
-builder.Services.AddServedClient(options =>
+// Two and a half hours on it
+await client.TimeRegistrations.CreateAsync(new CreateTimeRegistrationRequest
 {
-    options.ApiKey = builder.Configuration["Served:ApiKey"];
-    options.Tenant = builder.Configuration["Served:Tenant"];
+    TaskId = task.Id,
+    Date = DateTime.Today,
+    Hours = 2.5,
+    Description = "Working on it"
 });
 ```
 
-### Configuration in appsettings.json
+## Options
 
-```json
-{
-  "Served": {
-    "ApiKey": "your-api-key",
-    "Tenant": "your-workspace"
-  }
-}
-```
+| Method | Description |
+|--------|-------------|
+| `WithApiKey(string)` | An API key, sent as `X-API-Key` |
+| `WithToken(string)` | A user's token, sent as `Authorization: Bearer` |
+| `WithTenant(string)` | The workspace's slug: the first part of its address, `app.served.dk/{slug}/…` |
+| `WithBaseUrl(string)` | Another server; the default is `https://app.served.dk`, or `SERVED_API_URL` |
+| `WithTimeout(TimeSpan)` | How long a call may take |
+| `WithHttpClient(HttpClient)` | Your own `HttpClient`, with its handlers |
+| `WithLogger(ILogger)` | Where the client logs |
+| `WithDefaultHeader(string, string)` | A header on every call |
+| `WithTracing(…)` | Spans of the calls to Served's APM |
 
-### Inject and Use
+## ASP.NET Core
 
 ```csharp
-public class ProjectService
+// Program.cs
+builder.Services.AddSingleton<IServedClient>(_ => new ServedClientBuilder()
+    .WithApiKey(builder.Configuration["Served:ApiKey"]!)
+    .WithTenant(builder.Configuration["Served:Tenant"]!)
+    .Build());
+```
+
+```csharp
+public class ProjectService(IServedClient client)
 {
-    private readonly IServedClient _client;
-
-    public ProjectService(IServedClient client)
-    {
-        _client = client;
-    }
-
-    public async Task<List<ProjectSummary>> GetActiveProjectsAsync()
-    {
-        return await _client.ProjectManagement.Projects.GetAllAsync(
-            new ProjectQueryParams { Status = "active" }
-        );
-    }
+    public Task<List<ProjectSummary>> ActiveAsync() =>
+        client.Projects.GetAllAsync(new ProjectQueryParams { IsActive = true });
 }
 ```
 
----
+## Errors
 
-## Error Handling
+An answer that isn't a success is a `ServedApiException` with the status code and what the API said.
 
 ```csharp
 try
 {
-    var project = await client.ProjectManagement.Projects.GetAsync(123);
+    var project = await client.Projects.GetAsync(123);
+}
+catch (ServedApiException ex) when (ex.StatusCode == 404)
+{
+    Console.WriteLine("No such project");
 }
 catch (ServedApiException ex)
 {
-    Console.WriteLine($"API Error: {ex.StatusCode} - {ex.Message}");
-
-    if (ex.StatusCode == 404)
-    {
-        Console.WriteLine("Project not found");
-    }
-}
-catch (HttpRequestException ex)
-{
-    Console.WriteLine($"Network error: {ex.Message}");
+    Console.WriteLine($"{ex.StatusCode}: {ex.ResponseContent}");
 }
 ```
 
----
+## Next
 
-## Next Steps
-
-- [Authentication Guide](./authentication.md) - Learn about authentication options
-- [API Reference](./api-reference/) - Explore all available APIs
-- [Examples](./examples/) - See common patterns and use cases
-
----
-
-## Need Help?
-
-- [Documentation](https://docs.served.dk)
-- [Discord Community](https://discord.gg/unifiedhq)
-- [GitHub Issues](https://github.com/UnifiedHQ/served-sdk/issues)
+- [Authentication](./authentication.md)
+- [API reference](./api-reference/)
+- [Examples](./examples/basic-usage.md)

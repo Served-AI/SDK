@@ -1,6 +1,6 @@
 title: Served.SDK Documentation
-description: Official .NET SDK for the Served and UnifiedHQ platforms
-url: https://unifiedhq.github.io/served-sdk
+description: Official .NET SDK for Served
+url: https://served-ai.github.io/SDK
 baseurl: ""
 
 # Theme
@@ -39,7 +39,7 @@ footer:
   links:
     - title: NuGet
       url: https://www.nuget.org/packages/Served.SDK
-    - title: UnifiedHQ
-      url: https://unifiedhq.ai
+    - title: Served
+      url: https://served.dk/developer/sdk
     - title: Discord
-      url: https://discord.gg/unifiedhq
+      url: https://discord.gg/dZrd5ktHk4

@@ -1,247 +1,48 @@
-# Time Registration API
+# Time
 
-Track time spent on projects and tasks.
+`client.TimeRegistrations`
 
-Access via: `client.Registration.TimeRegistrations`
+| Method | What it does |
+|--------|--------------|
+| `GetAllAsync(query?)` | Gets all time registrations with optional filtering. |
+| `GetAsync(id)` | Gets a time registration by ID. |
+| `CreateAsync(request)` | Creates a new time registration. |
+| `UpdateAsync(id, request)` | Updates an existing time registration. |
+| `DeleteAsync(id)` | Deletes a time registration by ID. |
+| `GetByDateRangeAsync(start, end, take?)` | Gets time registrations for a date range. |
+| `GetByProjectAsync(projectId, take?)` | Gets time registrations for a specific project. |
+| `GetByTaskAsync(taskId, take?)` | Gets time registrations for a specific task. |
+| `GetTimesheetAsync(filter)` | Gets timesheet data for a period. |
+| `GetTimesheetSummaryAsync(filter)` | Gets timesheet summary. |
+| `SubmitWeekAsync(request)` | Submits a week for approval. |
+| `GetActiveStopWatchAsync()` | Gets the active stopwatch. |
+| `StartStopWatchAsync(taskId)` | Starts a stopwatch for a task. |
+| `StopStopWatchAsync(stopWatchId)` | Stops a running stopwatch. |
+| `GetSuggestionsAsync(startDate, endDate, includeCalendar?, minConfidence?)` | Gets suggested time entries for the current user in a period (weekdays only). |
+| `AcceptSuggestionAsync(suggestion)` | Accepts a suggestion: creates a time registration from it. |
+| `RejectSuggestionAsync(suggestion)` | Rejects a suggestion: the same source + project + task is not suggested to the user again. |
+| `GetPatternsAsync(lookbackDays?)` | Gets the user's recurring time registration patterns. |
 
----
-
-## Methods
-
-### GetAllAsync
-
-Get all time registrations with optional filtering.
-
-```csharp
-var entries = await client.Registration.TimeRegistrations.GetAllAsync();
-
-// With filtering
-var thisWeek = await client.Registration.TimeRegistrations.GetAllAsync(
-    new TimeRegistrationQueryParams
-    {
-        StartDate = DateTime.Today.AddDays(-7),
-        EndDate = DateTime.Today,
-        EmployeeId = 123
-    }
-);
-```
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `StartDate` | DateTime? | Filter from date |
-| `EndDate` | DateTime? | Filter to date |
-| `ProjectId` | int? | Filter by project |
-| `TaskId` | int? | Filter by task |
-| `EmployeeId` | int? | Filter by employee |
-| `Take` | int | Max results (default: 100) |
-| `Skip` | int | Offset for pagination |
-
-**Returns:** `List<TimeRegistrationDetail>`
-
----
-
-### GetAsync
-
-Get a single time registration by ID.
+## Examples
 
 ```csharp
-var entry = await client.Registration.TimeRegistrations.GetAsync(789);
-
-Console.WriteLine($"Date: {entry.Date:d}");
-Console.WriteLine($"Hours: {entry.Hours}");
-Console.WriteLine($"Task: {entry.TaskName}");
-Console.WriteLine($"Description: {entry.Description}");
-```
-
-**Returns:** `TimeRegistrationDetail`
-
----
-
-### CreateAsync
-
-Log a new time entry.
-
-```csharp
-var entry = await client.Registration.TimeRegistrations.CreateAsync(
-    new CreateTimeRegistrationRequest
-    {
-        TaskId = 456,
-        Date = DateTime.Today,
-        Hours = 2.5m,
-        Description = "Implemented login form validation"
-    }
-);
-
-Console.WriteLine($"Logged {entry.Hours}h on {entry.Date:d}");
-```
-
-**Request Fields:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `TaskId` | int | Yes* | Task to log time on |
-| `ProjectId` | int | Yes* | Project (if no task) |
-| `Date` | DateTime | Yes | Date of work |
-| `Hours` | decimal | Yes | Hours worked |
-| `Description` | string | No | Work description |
-| `Billable` | bool | No | Is billable (default: true) |
-
-*Either `TaskId` or `ProjectId` is required.
-
----
-
-### UpdateAsync
-
-Update an existing time entry.
-
-```csharp
-var updated = await client.Registration.TimeRegistrations.UpdateAsync(
-    789,
-    new UpdateTimeRegistrationRequest
-    {
-        Hours = 3.0m,
-        Description = "Implemented login form with OAuth support"
-    }
-);
-```
-
----
-
-### DeleteAsync
-
-Delete a time entry.
-
-```csharp
-await client.Registration.TimeRegistrations.DeleteAsync(789);
-```
-
----
-
-## Query Operations
-
-### GetByDateRangeAsync
-
-Get time entries for a date range.
-
-```csharp
-var thisMonth = await client.Registration.TimeRegistrations.GetByDateRangeAsync(
-    start: new DateTime(2026, 1, 1),
-    end: new DateTime(2026, 1, 31),
-    take: 200
-);
-
-var totalHours = thisMonth.Sum(e => e.Hours);
-Console.WriteLine($"Total hours this month: {totalHours}");
-```
-
-### GetByProjectAsync
-
-Get time entries for a specific project.
-
-```csharp
-var projectTime = await client.Registration.TimeRegistrations.GetByProjectAsync(
-    projectId: 123,
-    take: 100
-);
-
-var billableHours = projectTime.Where(e => e.Billable).Sum(e => e.Hours);
-Console.WriteLine($"Billable hours: {billableHours}");
-```
-
-### GetByTaskAsync
-
-Get time entries for a specific task.
-
-```csharp
-var taskTime = await client.Registration.TimeRegistrations.GetByTaskAsync(
-    taskId: 456,
-    take: 50
-);
-
-Console.WriteLine($"Total time on task: {taskTime.Sum(e => e.Hours)}h");
-```
-
----
-
-## Common Patterns
-
-### Weekly Timesheet
-
-```csharp
-public async Task<Dictionary<DateTime, decimal>> GetWeeklyTimesheetAsync(
-    int employeeId, DateTime weekStart)
+var entry = await client.TimeRegistrations.CreateAsync(new CreateTimeRegistrationRequest
 {
-    var entries = await _client.Registration.TimeRegistrations.GetByDateRangeAsync(
-        start: weekStart,
-        end: weekStart.AddDays(6)
-    );
-
-    return entries
-        .Where(e => e.EmployeeId == employeeId)
-        .GroupBy(e => e.Date.Date)
-        .ToDictionary(g => g.Key, g => g.Sum(e => e.Hours));
-}
+    TaskId = 456,
+    Date = DateTime.Today,
+    Hours = 2.5,
+    Description = "Validation on the login page",
+    Billable = true
+});
 ```
 
-### Project Time Summary
-
 ```csharp
-public async Task<ProjectTimeSummary> GetProjectTimeSummaryAsync(int projectId)
-{
-    var entries = await _client.Registration.TimeRegistrations.GetByProjectAsync(projectId);
-
-    return new ProjectTimeSummary
-    {
-        TotalHours = entries.Sum(e => e.Hours),
-        BillableHours = entries.Where(e => e.Billable).Sum(e => e.Hours),
-        ByEmployee = entries
-            .GroupBy(e => e.EmployeeId)
-            .ToDictionary(g => g.Key, g => g.Sum(e => e.Hours))
-    };
-}
+await client.TimeRegistrations.UpdateAsync(789, new UpdateTimeRegistrationRequest { Hours = 3 });
 ```
 
----
-
-## Models
-
-### TimeRegistrationDetail
-
 ```csharp
-public class TimeRegistrationDetail
-{
-    public int Id { get; set; }
-    public DateTime Date { get; set; }
-    public decimal Hours { get; set; }
-    public string Description { get; set; }
-    public bool Billable { get; set; }
+var january = await client.TimeRegistrations.GetByDateRangeAsync(new DateTime(2027, 1, 1), new DateTime(2027, 1, 31), take: 200);
 
-    public int? TaskId { get; set; }
-    public string TaskName { get; set; }
-    public int ProjectId { get; set; }
-    public string ProjectName { get; set; }
-    public int EmployeeId { get; set; }
-    public string EmployeeName { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-```
-
-### TimeRegistrationQueryParams
-
-```csharp
-public class TimeRegistrationQueryParams
-{
-    public DateTime? StartDate { get; set; }
-    public DateTime? EndDate { get; set; }
-    public int? ProjectId { get; set; }
-    public int? TaskId { get; set; }
-    public int? EmployeeId { get; set; }
-    public bool? Billable { get; set; }
-    public int Take { get; set; } = 100;
-    public int Skip { get; set; } = 0;
-}
+foreach (var project in january.GroupBy(e => e.ProjectName))
+    Console.WriteLine($"{project.Key}: {project.Sum(e => e.Hours)} h");
 ```

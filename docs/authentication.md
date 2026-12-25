@@ -1,195 +1,63 @@
 # Authentication
 
-The Served.SDK supports multiple authentication methods. This guide covers all available options.
+## API key
 
----
+For servers, jobs and integrations.
 
-## API Key Authentication (Recommended)
-
-The simplest and most common method for server-to-server communication.
-
-### Getting an API Key
-
-1. Log in to [unifiedhq.ai](https://unifiedhq.ai)
-2. Navigate to **Settings** > **API Keys**
-3. Click **Create API Key**
-4. Select required scopes
-5. Copy and store securely
-
-### Using API Key
+1. Log in to [app.served.dk](https://app.served.dk)
+2. Go to **Settings** > **Developer** > **API keys**
+3. Create a key with the scopes your program needs, and copy it at once
 
 ```csharp
 var client = new ServedClientBuilder()
-    .WithApiKey("sk_live_xxxxxxxxxxxxx")
+    .WithApiKey(Environment.GetEnvironmentVariable("SERVED_API_KEY")!)
     .WithTenant("your-workspace")
     .Build();
 ```
 
-### API Key Best Practices
+Keys are made and closed from code too:
 
-- Never commit API keys to source control
-- Use environment variables or secret managers
-- Rotate keys periodically
-- Use minimum required scopes
+```csharp
+var scopes = await client.ApiKeys.GetScopesAsync();      // the scopes there are
+var keys = await client.ApiKeys.ListAsync();
+await client.ApiKeys.DeactivateAsync(keys[0].Id);
+```
 
----
+## Token
 
-## JWT Token Authentication
-
-For applications that already have a JWT token from OAuth flow.
+When your program already has a user's token, it acts as that user.
 
 ```csharp
 var client = new ServedClientBuilder()
-    .WithBearerToken("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
+    .WithToken(token)
     .WithTenant("your-workspace")
     .Build();
 ```
 
----
+## Several workspaces
 
-## OAuth 2.0
-
-For applications that need to act on behalf of users.
-
-### Authorization Code Flow
+A client works in one workspace. Make one for each:
 
 ```csharp
-// 1. Redirect user to authorization URL
-var authUrl = "https://unifiedhq.ai/oauth/authorize" +
-    "?client_id=YOUR_CLIENT_ID" +
-    "&redirect_uri=YOUR_CALLBACK_URL" +
-    "&response_type=code" +
-    "&scope=projects tasks timetracking";
-
-// 2. Exchange code for token (in callback)
-var tokenResponse = await ExchangeCodeForToken(code);
-
-// 3. Use token with SDK
-var client = new ServedClientBuilder()
-    .WithBearerToken(tokenResponse.AccessToken)
-    .WithTenant("user-workspace")
+IServedClient For(string workspace) => new ServedClientBuilder()
+    .WithApiKey(apiKeys[workspace])
+    .WithTenant(workspace)
     .Build();
+
+var projects = await For("another-workspace").Projects.GetAllAsync();
 ```
 
-### Available Scopes
+## Keep it safe
 
-| Scope | Description |
-|-------|-------------|
-| `projects` | Read/write projects |
-| `tasks` | Read/write tasks |
-| `timetracking` | Read/write time registrations |
-| `customers` | Read/write customers |
-| `employees` | Read employees |
-| `calendar` | Read/write agreements |
-| `finance` | Read/write invoices |
-| `devops` | Read DevOps data |
+- Never put a key in source control or in code that runs in a browser or an app
+- Give a key only the scopes it needs
+- Close a key you no longer use, or that others may have seen, at once
 
----
+## When it doesn't work
 
-## Environment Configuration
-
-### Using Environment Variables
-
-```csharp
-var client = new ServedClientBuilder()
-    .WithApiKey(Environment.GetEnvironmentVariable("SERVED_API_KEY"))
-    .WithTenant(Environment.GetEnvironmentVariable("SERVED_TENANT"))
-    .Build();
-```
-
-### Using Configuration Files
-
-```json
-// appsettings.json
-{
-  "Served": {
-    "ApiKey": "sk_live_xxxxxxxxxxxxx",
-    "Tenant": "your-workspace",
-    "BaseUrl": "https://apis.unifiedhq.ai"
-  }
-}
-```
-
-```csharp
-// Program.cs
-builder.Services.AddServedClient(
-    builder.Configuration.GetSection("Served")
-);
-```
-
----
-
-## Multi-Tenant Access
-
-Switch between workspaces dynamically:
-
-```csharp
-// Get tenant ID from slug
-var tenantId = await client.GetTenantIdAsync("other-workspace");
-
-// Make requests with different tenant context
-var projects = await client.ProjectManagement.Projects.GetAllAsync(
-    new ProjectQueryParams { TenantId = tenantId }
-);
-```
-
----
-
-## Token Refresh
-
-For long-running applications using OAuth:
-
-```csharp
-public class TokenRefreshHandler
-{
-    private readonly IServedClient _client;
-    private string _refreshToken;
-
-    public async Task<string> GetValidTokenAsync()
-    {
-        if (IsTokenExpired())
-        {
-            var newToken = await RefreshTokenAsync(_refreshToken);
-            _refreshToken = newToken.RefreshToken;
-            return newToken.AccessToken;
-        }
-        return _currentToken;
-    }
-}
-```
-
----
-
-## Security Recommendations
-
-1. **Never expose API keys in client-side code**
-2. **Use HTTPS only** (enforced by default)
-3. **Implement proper secret management**
-4. **Monitor API key usage** in UnifiedHQ dashboard
-5. **Revoke compromised keys immediately**
-
----
-
-## Troubleshooting
-
-### 401 Unauthorized
-
-- Verify API key is correct and active
-- Check that tenant slug matches your workspace
-- Ensure required scopes are granted
-
-### 403 Forbidden
-
-- API key may lack required scopes
-- Resource may belong to different tenant
-
-### Rate Limiting
-
-The API enforces rate limits. Handle with exponential backoff:
-
-```csharp
-var client = new ServedClientBuilder()
-    .WithApiKey("your-key")
-    .WithRetry(3)  // Automatic retry with backoff
-    .Build();
-```
+| Answer | What to look at |
+|--------|-----------------|
+| **401** | The key or token is wrong, closed or expired |
+| **403** | The key lacks a scope, or the user lacks a permission |
+| **404** | The thing isn't there, or it is in another workspace: look at `WithTenant` |
+| **429** | Too many calls in a short time: wait, and try again |

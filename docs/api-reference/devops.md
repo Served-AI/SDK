@@ -1,364 +1,50 @@
-# DevOps API
+# DevOps
 
-Repository, Pull Request, and Pipeline operations.
+`client.DevOps`
 
-Access via: `client.DevOpsModule`
+| Method | What it does |
+|--------|--------------|
+| `GetRepositoriesAsync(activeOnly?)` | Gets all connected repositories. |
+| `GetRepositoryAsync(id)` | Gets a repository by ID. |
+| `CreateRepositoryAsync(request)` | Connects a new repository. |
+| `UpdateRepositoryAsync(request)` | Updates repository settings. |
+| `DeleteRepositoryAsync(id)` | Disconnects/deletes a repository. |
+| `GetPullRequestsAsync(state?, limit?, repositoryId?, page?)` | Pull requests across the workspace's repositories, from Forge and GitHub. |
+| `GetPullRequestsByRepositoryAsync(repositoryId, state?, limit?, page?)` | A workspace repository's pull requests, from Forge and the GitHub repository linked to it. |
+| `GetPullRequestForBranchAsync(remoteUrl, branch)` | A pushed branch's open pull request, from its git remote's URL (null source: neither GitHub nor Forge). |
+| `GetPullRequestsByTaskAsync(taskId)` | Pull requests linked to a task. |
+| `GetPullRequestsBySessionAsync(sessionId)` | Pull requests an agent session created. |
+| `GetPullRequestPipelineRunsAsync(pullRequestId)` | Gets the CI runs recorded for a linked pull request. |
+| `GetLatestPipelineRunAsync(pullRequestId)` | Gets the latest CI run recorded for a linked pull request. |
+| `GetPipelineRunsAsync(owner?, repo?, branch?, status?, limit?, page?)` | Workflow runs on the tenant's Forge: one repository's, or the newest across all of them. |
+| `GetPipelineRunAsync(owner, repo, runId)` | A workflow run with its jobs and steps. |
+| `GetPipelineRunJobsAsync(owner, repo, runId)` | A run's jobs with their steps. |
+| `GetPipelineStepLogsAsync(owner, repo, runId, jobId, stepId, fromLine?)` | One step's log lines, from a line on. |
+| `CancelPipelineRunAsync(owner, repo, runId)` | Cancels a queued or running workflow run. |
+| `RerunPipelineRunAsync(owner, repo, runId, failedJobsOnly?)` | Runs a workflow run again: the whole run as a new run, or only its failed jobs in place. |
+| `GetPipelineRunsByRepositoryAsync(repositoryId, limit?)` | Gets pipeline runs for a repository. |
+| `GetRunnersAsync()` | The tenant's runners with their status (online \| offline \| busy), labels and last heartbeat. |
+| `GetRunnerAsync(runnerId)` | One of the tenant's runners. |
+| `DeleteRunnerAsync(runnerId)` | Removes a runner from Forge; the runner process must be stopped on its host. |
+| `GetMirrorsAsync()` | The tenant's pull-mirrors with their sync status. |
+| `GetMirrorAsync(owner, repo)` | A repository's mirror (404 when it is not a mirror). |
+| `CreateMirroredRepoAsync(request)` | Creates a repository as a mirror of an http(s) upstream and starts the first sync. |
+| `SetMirrorAsync(owner, repo, request)` | Creates or updates a repository's mirror. |
+| `DeleteMirrorAsync(owner, repo)` | Stops mirroring; the repository stays. |
+| `SyncMirrorAsync(owner, repo)` | Starts a mirror sync now (it runs in the background on Forge). |
+| `GetClustersAsync(activeOnly?)` | Gets all connected Kubernetes clusters. |
+| `GetClusterAsync(id)` | Gets a Kubernetes cluster by ID. |
+| `GetPodsAsync(clusterId, namespaceName?)` | Gets pods in a cluster. |
+| `GetDeploymentsAsync(clusterId, namespaceName?)` | Gets deployments in a cluster. |
+| `GetPodLogsAsync(clusterId, namespaceName, podName, tailLines?)` | Gets pod logs. |
+| `RestartDeploymentAsync(clusterId, namespaceName, deploymentName)` | Restarts a deployment. |
 
----
-
-## Repositories
-
-### GetRepositoriesAsync
-
-Get all connected repositories.
+## Example
 
 ```csharp
-var repos = await client.DevOpsModule.GetRepositoriesAsync();
-
-// Active only (default)
-var activeRepos = await client.DevOpsModule.GetRepositoriesAsync(activeOnly: true);
-
-// All repos including inactive
-var allRepos = await client.DevOpsModule.GetRepositoriesAsync(activeOnly: false);
-
-foreach (var repo in repos)
+foreach (var repository in await client.DevOps.GetRepositoriesAsync())
 {
-    Console.WriteLine($"{repo.Name} ({repo.Provider}) - {repo.DefaultBranch}");
-}
-```
-
-**Returns:** `List<DevOpsRepositoryViewModel>`
-
----
-
-### GetRepositoryAsync
-
-Get a repository by ID.
-
-```csharp
-var repo = await client.DevOpsModule.GetRepositoryAsync(123);
-
-Console.WriteLine($"Repository: {repo.Name}");
-Console.WriteLine($"Provider: {repo.Provider}");
-Console.WriteLine($"URL: {repo.Url}");
-Console.WriteLine($"Default Branch: {repo.DefaultBranch}");
-```
-
----
-
-### CreateRepositoryAsync
-
-Connect a new repository.
-
-```csharp
-var repo = await client.DevOpsModule.CreateRepositoryAsync(
-    new CreateRepositoryRequest
-    {
-        Name = "my-project",
-        Provider = "github",
-        Url = "https://github.com/company/my-project",
-        DefaultBranch = "main",
-        IsActive = true
-    }
-);
-```
-
-**Supported Providers:**
-- `github` - GitHub
-- `gitlab` - GitLab
-- `forge` - Forge Go (self-hosted)
-- `azure` - Azure DevOps
-- `bitbucket` - Bitbucket
-
----
-
-### UpdateRepositoryAsync
-
-Update repository settings.
-
-```csharp
-await client.DevOpsModule.UpdateRepositoryAsync(
-    new UpdateRepositoryRequest
-    {
-        Id = 123,
-        DefaultBranch = "develop",
-        IsActive = true
-    }
-);
-```
-
----
-
-### DeleteRepositoryAsync
-
-Disconnect a repository.
-
-```csharp
-await client.DevOpsModule.DeleteRepositoryAsync(123);
-```
-
----
-
-## Pull Requests
-
-### GetPullRequestsAsync
-
-Get all pull requests for the tenant.
-
-```csharp
-// All PRs
-var prs = await client.DevOpsModule.GetPullRequestsAsync();
-
-// Open PRs only
-var openPRs = await client.DevOpsModule.GetPullRequestsAsync(state: "Open");
-
-// Merged PRs
-var mergedPRs = await client.DevOpsModule.GetPullRequestsAsync(
-    state: "Merged",
-    limit: 100
-);
-```
-
-**State Values:**
-- `Open` - Not yet merged
-- `Merged` - Successfully merged
-- `Closed` - Closed without merge
-
----
-
-### GetPullRequestsByRepositoryAsync
-
-Get PRs for a specific repository.
-
-```csharp
-var prs = await client.DevOpsModule.GetPullRequestsByRepositoryAsync(
-    repositoryId: 123,
-    state: "Open",
-    limit: 50
-);
-```
-
----
-
-### GetPullRequestsByTaskAsync
-
-Get PRs linked to a task.
-
-```csharp
-var prs = await client.DevOpsModule.GetPullRequestsByTaskAsync(taskId: 456);
-
-foreach (var pr in prs)
-{
-    Console.WriteLine($"PR #{pr.Number}: {pr.Title} ({pr.State})");
-}
-```
-
----
-
-### GetPullRequestsBySessionAsync
-
-Get PRs created by an AI agent session.
-
-```csharp
-var prs = await client.DevOpsModule.GetPullRequestsBySessionAsync(sessionId: 789);
-```
-
----
-
-## Pipeline Runs
-
-### GetPipelineRunsAsync
-
-Get pipeline runs for a pull request.
-
-```csharp
-var runs = await client.DevOpsModule.GetPipelineRunsAsync(pullRequestId: 123);
-
-foreach (var run in runs)
-{
-    Console.WriteLine($"Pipeline: {run.Name}");
-    Console.WriteLine($"Status: {run.Status}");
-    Console.WriteLine($"Duration: {run.Duration}");
-}
-```
-
----
-
-### GetLatestPipelineRunAsync
-
-Get the most recent pipeline run for a PR.
-
-```csharp
-var latestRun = await client.DevOpsModule.GetLatestPipelineRunAsync(pullRequestId: 123);
-
-if (latestRun != null)
-{
-    Console.WriteLine($"Status: {latestRun.Status}");
-    Console.WriteLine($"Started: {latestRun.StartedAt}");
-    Console.WriteLine($"Finished: {latestRun.FinishedAt}");
-}
-```
-
----
-
-### GetPipelineRunsByRepositoryAsync
-
-Get pipeline history for a repository.
-
-```csharp
-var runs = await client.DevOpsModule.GetPipelineRunsByRepositoryAsync(
-    repositoryId: 123,
-    limit: 50
-);
-
-var successRate = runs.Count(r => r.Status == "Success") / (double)runs.Count;
-Console.WriteLine($"Success rate: {successRate:P0}");
-```
-
----
-
-## Models
-
-### DevOpsRepositoryViewModel
-
-```csharp
-public class DevOpsRepositoryViewModel
-{
-    public int Id { get; set; }
-    public string Name { get; set; }
-    public string Provider { get; set; }
-    public string Url { get; set; }
-    public string DefaultBranch { get; set; }
-    public bool IsActive { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime? LastSyncedAt { get; set; }
-}
-```
-
-### PullRequestViewModel
-
-```csharp
-public class PullRequestViewModel
-{
-    public int Id { get; set; }
-    public int RepositoryId { get; set; }
-    public string RepositoryName { get; set; }
-    public int Number { get; set; }
-    public string Title { get; set; }
-    public string Description { get; set; }
-    public string State { get; set; }
-    public string SourceBranch { get; set; }
-    public string TargetBranch { get; set; }
-    public string AuthorName { get; set; }
-    public string Url { get; set; }
-    public int? TaskId { get; set; }
-    public int? AgentSessionId { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime? MergedAt { get; set; }
-}
-```
-
-### PipelineRunViewModel
-
-```csharp
-public class PipelineRunViewModel
-{
-    public int Id { get; set; }
-    public int PullRequestId { get; set; }
-    public string Name { get; set; }
-    public string Status { get; set; }
-    public DateTime StartedAt { get; set; }
-    public DateTime? FinishedAt { get; set; }
-    public TimeSpan? Duration { get; set; }
-    public string Url { get; set; }
-    public string LogUrl { get; set; }
-}
-```
-
-**Pipeline Status Values:**
-- `Pending` - Queued
-- `Running` - In progress
-- `Success` - Completed successfully
-- `Failed` - Failed
-- `Cancelled` - Cancelled by user
-
----
-
-## Common Patterns
-
-### Repository Health Dashboard
-
-```csharp
-public async Task<List<RepoHealth>> GetRepositoryHealthAsync()
-{
-    var repos = await _client.DevOpsModule.GetRepositoriesAsync();
-    var results = new List<RepoHealth>();
-
-    foreach (var repo in repos)
-    {
-        var runs = await _client.DevOpsModule.GetPipelineRunsByRepositoryAsync(
-            repo.Id, limit: 20
-        );
-
-        var successCount = runs.Count(r => r.Status == "Success");
-
-        results.Add(new RepoHealth
-        {
-            RepositoryName = repo.Name,
-            PipelineSuccessRate = runs.Count > 0
-                ? (double)successCount / runs.Count
-                : 1.0,
-            LastPipelineRun = runs.FirstOrDefault()?.FinishedAt
-        });
-    }
-
-    return results;
-}
-```
-
-### Task PR Tracker
-
-```csharp
-public async Task<TaskDevOpsStatus> GetTaskDevOpsStatusAsync(int taskId)
-{
-    var prs = await _client.DevOpsModule.GetPullRequestsByTaskAsync(taskId);
-
-    var status = new TaskDevOpsStatus
-    {
-        TaskId = taskId,
-        HasOpenPR = prs.Any(p => p.State == "Open"),
-        HasMergedPR = prs.Any(p => p.State == "Merged"),
-        PullRequests = prs
-    };
-
-    // Get latest pipeline status for open PRs
-    foreach (var pr in prs.Where(p => p.State == "Open"))
-    {
-        var latestRun = await _client.DevOpsModule.GetLatestPipelineRunAsync(pr.Id);
-        if (latestRun != null)
-        {
-            status.LatestPipelineStatus = latestRun.Status;
-        }
-    }
-
-    return status;
-}
-```
-
-### AI Agent PR Summary
-
-```csharp
-public async Task<AgentPRSummary> GetAgentSessionPRsAsync(int sessionId)
-{
-    var prs = await _client.DevOpsModule.GetPullRequestsBySessionAsync(sessionId);
-
-    return new AgentPRSummary
-    {
-        SessionId = sessionId,
-        TotalPRs = prs.Count,
-        OpenPRs = prs.Count(p => p.State == "Open"),
-        MergedPRs = prs.Count(p => p.State == "Merged"),
-        PullRequests = prs.OrderByDescending(p => p.CreatedAt).ToList()
-    };
+    var runs = await client.DevOps.GetPipelineRunsByRepositoryAsync(repository.Id, limit: 5);
+    Console.WriteLine($"{repository.Id}: {runs.Count} runs");
 }
 ```

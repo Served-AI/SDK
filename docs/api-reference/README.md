@@ -1,172 +1,55 @@
-# API Reference
+# API reference
 
-Complete reference for all Served.SDK APIs.
+The most used clients. IntelliSense has the rest, with every field.
 
----
+| Client | What it is for |
+|--------|----------------|
+| [`client.Projects`](./projects.md) | Projects |
+| [`client.Tasks`](./tasks.md) | Tasks |
+| [`client.TimeRegistrations`](./time-registration.md) | Time, timesheets and the stopwatch |
+| [`client.Customers`](./customers.md) | Customers |
+| [`client.Agreements`](./calendar.md) | Appointments in the calendar |
+| [`client.Employees`](./employees.md) | People |
+| [`client.Finance`](./finance.md) | Invoices |
+| [`client.Sales`](./sales.md) | Pipelines and deals |
+| [`client.Boards`](./boards.md) | Boards and sheets |
+| [`client.DevOps`](./devops.md) | Repositories, pull requests, runs and clusters |
+| `client.ApiKeys` | API keys, see [Authentication](../authentication.md) |
+| `client.TestRuns` | Test runs for the TestSuite, see the package's README |
 
-## Module Overview
+`client.ProjectManagement.Projects` and `.Tasks`, `client.Registration.TimeRegistrations`, `client.Companies.Customers` and `client.Calendar.Agreements`
+reach the same things. In versions before 2026.12.102 the last three went to addresses the API doesn't have.
 
-| Module | Description | Documentation |
-|--------|-------------|---------------|
-| **ProjectManagement** | Projects, tasks, sprints | [Projects](./projects.md), [Tasks](./tasks.md) |
-| **Registration** | Time tracking | [Time Registration](./time-registration.md) |
-| **Companies** | Customers, contacts | [Customers](./customers.md) |
-| **FinanceModule** | Invoices, billing | [Finance](./finance.md) |
-| **Identity** | Users, API keys, employees | [Identity](./identity.md) |
-| **Calendar** | Agreements, appointments | [Calendar](./calendar.md) |
-| **DevOpsModule** | Git repos, PRs, pipelines | [DevOps](./devops.md) |
-| **SalesModule** | CRM, deals, pipelines | [Sales](./sales.md) |
-| **BoardModule** | Kanban boards, sheets | [Boards](./boards.md) |
-| **Reporting** | Dashboards, datasources | [Reporting](./reporting.md) |
+What is marked `[Obsolete]` goes away in a later version; the mark says what to use.
 
----
+## Many at a time
 
-## Quick Access Patterns
-
-### Module-Based (Recommended)
-
-```csharp
-// Projects
-var projects = await client.ProjectManagement.Projects.GetAllAsync();
-
-// Tasks
-var tasks = await client.ProjectManagement.Tasks.GetByProjectAsync(123);
-
-// Time
-var time = await client.Registration.TimeRegistrations.GetAllAsync();
-
-// Customers
-var customers = await client.Companies.Customers.GetAllAsync();
-
-// Finance
-var invoices = await client.FinanceModule.Invoices.GetAllAsync();
-
-// DevOps
-var repos = await client.DevOpsModule.Repositories.GetAllAsync();
-```
-
-### Legacy Access (Backwards Compatible)
+Projects, tasks and customers can be created, changed and deleted in one call. One that fails doesn't stop the rest.
 
 ```csharp
-// Still supported but module-based is preferred
-var projects = await client.Projects.GetAllAsync();
-var tasks = await client.Tasks.GetAllAsync();
-var time = await client.TimeRegistrations.GetAllAsync();
-```
-
----
-
-## Common Operations
-
-### CRUD Pattern
-
-All resource clients follow a consistent CRUD pattern:
-
-```csharp
-// Create
-var item = await client.Module.Resource.CreateAsync(request);
-
-// Read
-var item = await client.Module.Resource.GetAsync(id);
-var items = await client.Module.Resource.GetAllAsync(query);
-
-// Update
-var updated = await client.Module.Resource.UpdateAsync(id, request);
-
-// Delete
-await client.Module.Resource.DeleteAsync(id);
-```
-
-### Bulk Operations
-
-Most resources support bulk operations:
-
-```csharp
-// Bulk create
-var result = await client.Module.Resource.CreateBulkAsync(bulkRequest);
-
-// Bulk update
-var result = await client.Module.Resource.UpdateBulkAsync(bulkRequest);
-
-// Bulk delete
-var result = await client.Module.Resource.DeleteBulkAsync(bulkRequest);
-```
-
-### Query Operations
-
-Efficient querying patterns:
-
-```csharp
-// Get only IDs
-var ids = await client.Module.Resource.GetKeysAsync(query);
-
-// Get multiple by IDs
-var items = await client.Module.Resource.GetRangeAsync(ids);
-
-// Search
-var results = await client.Module.Resource.SearchAsync("term", take: 20);
-```
-
----
-
-## Error Handling
-
-All API methods can throw:
-
-| Exception | Cause |
-|-----------|-------|
-| `ServedApiException` | API returned error response |
-| `HttpRequestException` | Network or connectivity issue |
-| `JsonException` | Response parsing failed |
-
-```csharp
-try
+var result = await client.Tasks.CreateBulkAsync(new BulkCreateTasksRequest
 {
-    var project = await client.ProjectManagement.Projects.GetAsync(123);
-}
-catch (ServedApiException ex) when (ex.StatusCode == 404)
-{
-    // Handle not found
-}
-catch (ServedApiException ex) when (ex.StatusCode == 403)
-{
-    // Handle forbidden (scope/permission issue)
-}
+    Tasks =
+    [
+        new() { ProjectId = 123, Name = "Design" },
+        new() { ProjectId = 123, Name = "Build" }
+    ]
+});
 ```
 
----
-
-## Rate Limiting
-
-The API enforces rate limits. The SDK handles this automatically with configurable retry:
+## A page at a time
 
 ```csharp
-var client = new ServedClientBuilder()
-    .WithApiKey("key")
-    .WithRetry(3)  // Retry up to 3 times with exponential backoff
-    .Build();
-```
-
----
-
-## Pagination
-
-For large datasets, use pagination:
-
-```csharp
-var allProjects = new List<ProjectSummary>();
-var skip = 0;
-const int take = 100;
-
+var all = new List<ProjectSummary>();
 while (true)
 {
-    var batch = await client.ProjectManagement.Projects.GetAllAsync(
-        new ProjectQueryParams { Skip = skip, Take = take }
-    );
-
-    if (batch.Count == 0) break;
-
-    allProjects.AddRange(batch);
-    skip += take;
+    var page = await client.Projects.GetAllAsync(new ProjectQueryParams { Skip = all.Count, Take = 100 });
+    all.AddRange(page);
+    if (page.Count < 100) break;
 }
 ```
+
+## Errors
+
+An answer that isn't a success is a `ServedApiException`: `StatusCode`, and `ResponseContent` with what the API said. See
+[Getting started](../getting-started.md#errors).
